@@ -48,6 +48,12 @@ class Credential < ApplicationRecord
 
   def use
     update_column(:last_used_at, Time.now)
+  rescue ActiveRecord::Deadlocked
+    # last_used_at is bookkeeping only. When the same credential authenticates on several
+    # nodes of a multi-primary Galera cluster at once, this write can lose a certification
+    # conflict (error 1213, raised as Deadlocked). Failing the SMTP login for that would drop
+    # the client's connection, so keep the old timestamp; the next login updates it.
+    false
   end
 
   def usage_type

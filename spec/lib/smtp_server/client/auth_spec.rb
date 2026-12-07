@@ -33,6 +33,15 @@ module SMTPServer
         end
       end
 
+      context "when recording the credential's last use hits a database deadlock" do
+        it "still authenticates" do
+          credential = create(:credential, type: "SMTP")
+          allow_any_instance_of(Credential).to receive(:update_column).and_raise(ActiveRecord::Deadlocked, "Deadlock found when trying to get lock")
+          expect(client.handle("AUTH PLAIN #{credential.to_smtp_plain}")).to match(/235 Granted for/)
+          expect(client.credential).to eq credential
+        end
+      end
+
       context "when invalid credentials are provided" do
         it "returns an error and resets the state" do
           base64 = Base64.encode64("user\0pass")
