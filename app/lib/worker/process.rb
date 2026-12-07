@@ -192,7 +192,10 @@ module Worker
       @threads << Thread.new do
         logger.tagged(component: "worker", thread: "tasks") do
           loop do
-            run_tasks
+            # An error here (for example a database error while acquiring the tasks role) must not
+            # end the thread: the process and its health check would stay up while scheduled tasks
+            # silently stop running on this worker. Log it and try again on the next loop.
+            capture_errors { run_tasks }
 
             if shutdown_after_wait?(@task_sleep_time)
               break

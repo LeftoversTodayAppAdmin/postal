@@ -35,7 +35,10 @@ class WorkerRole < ApplicationRecord
       begin
         create!(role: role, worker: Postal.locker_name, acquired_at: Time.current)
         :created
-      rescue ActiveRecord::RecordNotUnique, ActiveRecord::RecordInvalid
+      rescue ActiveRecord::RecordNotUnique, ActiveRecord::RecordInvalid, ActiveRecord::Deadlocked
+        # Another worker created the role first. A single MySQL/MariaDB server reports that as a
+        # duplicate key, but a multi-primary Galera cluster rejects the losing insert at commit with
+        # error 1213, which Rails raises as Deadlocked. Both mean the role is taken.
         false
       end
     end

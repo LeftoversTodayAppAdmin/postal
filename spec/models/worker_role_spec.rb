@@ -49,6 +49,18 @@ RSpec.describe WorkerRole do
         expect(WorkerRole.acquire("test")).to eq(false)
       end
     end
+
+    context "when another worker creates the role at the same time" do
+      it "returns false when the database reports a duplicate key" do
+        allow(WorkerRole).to receive(:create!).and_raise(ActiveRecord::RecordNotUnique, "Duplicate entry")
+        expect(WorkerRole.acquire("test")).to eq(false)
+      end
+
+      it "returns false when the database reports a deadlock (as a Galera cluster does)" do
+        allow(WorkerRole).to receive(:create!).and_raise(ActiveRecord::Deadlocked, "Deadlock found when trying to get lock")
+        expect(WorkerRole.acquire("test")).to eq(false)
+      end
+    end
   end
 
   describe ".release" do
